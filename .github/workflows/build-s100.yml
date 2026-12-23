@@ -1,0 +1,112 @@
+name: S100 LineageOS 16.0
+
+on:
+  push:
+    paths:
+      - '.github/workflows/build-s100.yml'
+      - 'scripts/s100-*.sh'
+  workflow_dispatch:
+    inputs:
+      vendor_repository:
+        description: 'Public HTTPS Git URL for the prepared S100 vendor tree (required to compile)'
+        required: true
+        type: string
+      vendor_ref:
+        description: 'Vendor branch or tag'
+        default: 'lineage-16.0'
+        required: true
+        type: string
+      device_ref:
+        description: 'Device tree branch or tag adapted for LineageOS 16.0'
+        default: 'main'
+        required: true
+        type: string
+
+permissions:
+  contents: read
+
+concurrency:
+  group: s100-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  validate:
+    runs-on: ubuntu-22.04
+    steps:
+      - uses: actions/checkout@v4
+      - name: Check shell syntax
+        run: bash -n scripts/s100-build.sh
+      - name: Check S100 device tree availability
+        run: git ls-remote --exit-code https://github.com/v225hy/xintaiqi_s100_aosp_devicetree.git refs/heads/main
+
+  build:
+    if: github.event_name == 'workflow_dispatch'
+    needs: validate
+    runs-on: ubuntu-22.04
+    timeout-minutes: 350
+    defaults:
+      run:
+        shell: bash
+    env:
+      VENDOR_REPOSITORY: ${{ inputs.vendor_repository }}
+      VENDOR_REF: ${{ inputs.vendor_ref }}
+      DEVICE_REF: ${{ inputs.device_ref }}
+      BUILD_ROOT: ${{ github.workspace }}/android/lineage
+      USE_CCACHE: '1'
+      CCACHE_EXEC: /usr/bin/ccache
+      CCACHE_DIR: ${{ github.workspace }}/.ccache
+      CCACHE_MAXSIZE: 10G
+    steps:
+      - uses: actions/checkout@v4
+      - name: Check inputs and available disk
+        run: |
+          [[ "$VENDOR_REPOSITORY" == https://github.com/* ]] || { echo 'Use a public GitHub HTTPS vendor URL'; exit 1; }
+          git ls-remote --exit-code "$VENDOR_REPOSITORY" "$VENDOR_REF"
+          free_kb=$(df --output=avail "$GITHUB_WORKSPACE" | tail -n 1 | tr -d ' ')
+          echo "Available space: $((free_kb / 1024 / 1024)) GiB"
+          if (( free_kb < 150 * 1024 * 1024 )); then
+            echo '::error::At least 150 GiB free is required by this workflow as an initial guard, not a guarantee. Use a larger runner if this check fails.'
+            exit 1
+          fi
+      - name: Install Ubuntu 22.04 dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y bc bison build-essential ccache curl flex \
+            g++-multilib gcc-multilib git git-lfs gnupg gperf imagemagick \
+            lib32ncurses-dev lib32readline-dev lib32z1-dev libelf-dev \
+            liblz4-tool libncurses5 libncurses-dev libsdl1.2-dev libssl-dev \
+            libxml2 libxml2-utils lzop pngcrush rsync schedtool \
+            squashfs-tools unzip xsltproc zip zlib1g-dev python2 python3
+      - name: Set up Java 8
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '8'
+      - name: Restore compiler cache
+        uses: actions/cache@v4
+        with:
+          path: ${{ env.CCACHE_DIR }}
+          key: s100-lineage16-ccache-${{ runner.os }}-${{ github.run_id }}
+          restore-keys: s100-lineage16-ccache-${{ runner.os }}-
+      - name: Sync sources and build S100
+        run: bash scripts/s100-build.sh
+      - name: Upload build logs
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: s100-build-logs-${{ github.run_id }}
+          path: |
+            android/lineage/repo-sync.log
+            android/lineage/build.log
+          if-no-files-found: ignore
+          retention-days: 7
+      - name: Upload S100 images and package
+        uses: actions/upload-artifact@v4
+        with:
+          name: s100-lineage16-${{ github.run_id }}
+          path: |
+            android/lineage/out/target/product/uws6152_1h10_go/lineage-*.zip
+            android/lineage/out/target/product/uws6152_1h10_go/boot.img
+            android/lineage/out/target/product/uws6152_1h10_go/recovery.img
+          if-no-files-found: error
+          retention-days: 7
