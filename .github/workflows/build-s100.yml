@@ -57,10 +57,12 @@ jobs:
       CCACHE_MAXSIZE: 10G
     steps:
       - uses: actions/checkout@v4
-      - name: Check inputs and available disk
+      - name: Check vendor repository
         run: |
           [[ "$VENDOR_REPOSITORY" == https://github.com/* ]] || { echo 'Use a public GitHub HTTPS vendor URL'; exit 1; }
-          git ls-remote --exit-code "$VENDOR_REPOSITORY" "$VENDOR_REF"
+          git ls-remote --exit-code "$VENDOR_REPOSITORY" "refs/heads/$VENDOR_REF" "refs/tags/$VENDOR_REF"
+      - name: Check available build disk
+        run: |
           free_kb=$(df --output=avail "$GITHUB_WORKSPACE" | tail -n 1 | tr -d ' ')
           echo "Available space: $((free_kb / 1024 / 1024)) GiB"
           if (( free_kb < 150 * 1024 * 1024 )); then
