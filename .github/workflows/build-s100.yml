@@ -13,7 +13,7 @@ on:
         type: string
       vendor_ref:
         description: 'Vendor branch or tag'
-        default: 'lineage-16.0'
+        default: 'vendor-lineage-16.0'
         required: true
         type: string
       device_ref:
@@ -40,7 +40,6 @@ jobs:
         run: git ls-remote --exit-code https://github.com/v225hy/xintaiqi_s100_aosp_devicetree.git refs/heads/main
 
   build:
-    if: github.event_name == 'workflow_dispatch'
     needs: validate
     runs-on: ubuntu-22.04
     timeout-minutes: 350
@@ -48,9 +47,9 @@ jobs:
       run:
         shell: bash
     env:
-      VENDOR_REPOSITORY: ${{ inputs.vendor_repository }}
-      VENDOR_REF: ${{ inputs.vendor_ref }}
-      DEVICE_REF: ${{ inputs.device_ref }}
+      VENDOR_REPOSITORY: ${{ inputs.vendor_repository || 'https://github.com/v225hy/xintaiqi_s100_aosp_devicetree.git' }}
+      VENDOR_REF: ${{ inputs.vendor_ref || 'vendor-lineage-16.0' }}
+      DEVICE_REF: ${{ inputs.device_ref || 'main' }}
       BUILD_ROOT: ${{ github.workspace }}/android/lineage
       USE_CCACHE: '1'
       CCACHE_EXEC: /usr/bin/ccache

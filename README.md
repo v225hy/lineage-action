@@ -2,7 +2,7 @@
 
 ## S100 / Android 9
 
-The S100 workflow uses Ubuntu 22.04 and LineageOS lineage-16.0. Pushes affecting the S100 workflow or script run validation only. Compilation is available through Actions → S100 LineageOS 16.0 → Run workflow.
+The S100 workflow uses Ubuntu 22.04 and LineageOS lineage-16.0. Pushes affecting the S100 workflow or script run validation and attempt the build job. Manual runs are also available through Actions → S100 LineageOS 16.0 → Run workflow. Push runs default to the main device tree and vendor-lineage-16.0 vendor branch in v225hy/xintaiqi_s100_aosp_devicetree.
 
 Manual compilation requires a public HTTPS vendor repository URL and its branch/tag, plus a device tree branch/tag adapted for LineageOS 16.0. The currently generated device tree on main is a starting point, not a validated Android 9 build configuration. The vendor repository must contain BoardConfigVendor.mk and uws6152_1h10_go-vendor.mk plus the necessary proprietary files.
 
