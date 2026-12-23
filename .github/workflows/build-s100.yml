@@ -7,6 +7,11 @@ on:
       - 'scripts/s100-*.sh'
   workflow_dispatch:
     inputs:
+      runner_labels:
+        description: 'Runner labels as JSON, e.g. ["self-hosted","Linux","X64","s100"] (Ubuntu 22.04 required)'
+        default: '["ubuntu-22.04"]'
+        required: true
+        type: string
       vendor_repository:
         description: 'Public HTTPS Git URL for the prepared S100 vendor tree (required to compile)'
         required: true
@@ -41,7 +46,7 @@ jobs:
 
   build:
     needs: validate
-    runs-on: ubuntu-22.04
+    runs-on: ${{ fromJSON(inputs.runner_labels || '["ubuntu-22.04"]') }}
     timeout-minutes: 350
     defaults:
       run:
@@ -63,6 +68,14 @@ jobs:
           git ls-remote --exit-code "$VENDOR_REPOSITORY" "refs/heads/$VENDOR_REF" "refs/tags/$VENDOR_REF"
       - name: Check available build disk
         run: |
+          exec > >(tee runner-diagnostics.log) 2>&1
+          uname -a
+          cat /etc/os-release
+          df -h "$GITHUB_WORKSPACE"
+          free -h
+          [[ "$(uname -m)" == x86_64 ]] || { echo '::error::Android 9 prebuilts require an x86_64 runner'; exit 1; }
+          source /etc/os-release
+          [[ "$ID" == ubuntu && "$VERSION_ID" == 22.04 ]] || { echo '::error::This dependency configuration requires Ubuntu 22.04'; exit 1; }
           free_kb=$(df --output=avail "$GITHUB_WORKSPACE" | tail -n 1 | tr -d ' ')
           echo "Available space: $((free_kb / 1024 / 1024)) GiB"
           if (( free_kb < 150 * 1024 * 1024 )); then
@@ -97,6 +110,7 @@ jobs:
         with:
           name: s100-build-logs-${{ github.run_id }}
           path: |
+            runner-diagnostics.log
             android/lineage/repo-sync.log
             android/lineage/build.log
           if-no-files-found: ignore
